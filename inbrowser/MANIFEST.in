@@ -1,0 +1,5 @@
+include SKILL.md AGENTS.md .gitignore
+recursive-include agents *.yaml
+recursive-include references *.md
+recursive-include scripts *.py
+recursive-include tests *.py

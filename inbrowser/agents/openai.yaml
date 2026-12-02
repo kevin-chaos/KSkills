@@ -1,0 +1,4 @@
+interface:
+  display_name: "inbrowser"
+  short_description: "Browse with reusable accounts, screenshots and media downloads"
+  default_prompt: "Use $inbrowser to open the appropriate account session, browse the requested pages, and save the results locally."

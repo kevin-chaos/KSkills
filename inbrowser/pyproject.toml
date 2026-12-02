@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inbrowser"
+version = "0.1.0"
+description = "Agent-controlled temporary browsers with reusable local account sessions"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "playwright>=1.61,<1.62", "aiohttp>=3.10,<4", "httpx>=0.27,<1",
+  "cryptography>=43", "keyring>=25", "filelock>=3.16", "psutil>=6"
+]
+
+[project.optional-dependencies]
+media = ["yt-dlp>=2025.1.15"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.9", "build>=1.2", "pyyaml>=6"]
+
+[project.scripts]
+inbrowser = "inbrowser.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
