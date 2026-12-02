@@ -11,7 +11,7 @@ def identifier(value):
     require(
         isinstance(value, str) and bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}", value)),
         "INVALID_ID",
-        "IDs must contain 1�C80 letters, digits, underscores or hyphens.",
+        "IDs must contain 1–80 letters, digits, underscores or hyphens.",
     )
     return value
 

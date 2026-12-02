@@ -16,7 +16,7 @@ async def action(s, op, args):
     elif op == "scroll":
         await s.page.mouse.wheel(args.get("x", 0), args.get("y", 700))
     elif op == "wait":
-        require(0 <= args["milliseconds"] <= 10000, "INVALID_ARGUMENT", "Wait must be 0�C10000 ms.")
+        require(0 <= args["milliseconds"] <= 10000, "INVALID_ARGUMENT", "Wait must be 0–10000 ms.")
         await s.page.wait_for_timeout(args["milliseconds"])
     elif op == "tab-new":
         s.page = await s.context.new_page()
