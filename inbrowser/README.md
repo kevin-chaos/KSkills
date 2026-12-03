@@ -6,6 +6,8 @@
 
 ## 通过 GitHub 地址安装
 
+**不依赖 Codex 内置安装脚本，也不要求 Git。** 若提示缺少 `install-skill-from-github.py`，请继续使用[项目安装入口](../README.md#不依赖-codex-自带安装器)，完整流程见 [installation.md](references/installation.md)。缺少兼容 Python 时，由 Agent 请求授权后自动安装，再继续完成 Skill 安装。
+
 本项目位于 `KSkills/inbrowser`，`inbrowser/` 是包含 `SKILL.md` 的 Skill 根目录。向具备本地命令执行能力的 Agent 发送：
 
 > 请从 https://github.com/kevin-chaos/KSkills/tree/main/inbrowser 安装 inbrowser Skill。先阅读该子目录中的 SKILL.md 和 references/installation.md，将完整的 inbrowser 子目录安装到你的 skills 目录，运行安装脚本和 doctor，并用无登录网页验证能打开、截图和关闭。不需要配置大模型 API。也请安装音视频下载依赖。

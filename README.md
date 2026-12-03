@@ -18,6 +18,29 @@ GitHub 不便访问时可以使用 Gitee 镜像：
 
 注意：`KSkills` 是集合仓库，`inbrowser/` 才是 Skill 根目录。不要把整个集合仓库直接当作一个 Skill 安装。安装时需要 Python 3.10+；首次安装会下载 Python 依赖和配套 Chromium，音视频合并可能另需 FFmpeg。
 
+### 不依赖 Codex 自带安装器
+
+没有 `install-skill-from-github.py` 或 Git 时，直接使用本项目入口继续安装。完整流程见 [安装说明](inbrowser/references/installation.md)。从完整仓库目录执行：
+
+```powershell
+# Windows：已有兼容 Python 时直接安装；否则输出授权安装计划
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Media
+# 仅在用户同意安装计划后追加 -AllowPythonInstall
+```
+
+```sh
+# macOS / Linux
+bash install.sh --media
+# 仅在用户同意安装计划后追加 --allow-python-install
+
+# 已有 Python 3.10+，不需要系统引导时
+python install.py inbrowser --media
+```
+
+引导脚本也可单独下载运行，会获取同一来源/版本的 `install.py`；不要求 Git。缺少 Python 时，经用户授权自动安装到用户目录，不替换系统 Python、不修改全局 PATH。默认安装到 `$CODEX_HOME/skills/inbrowser` 或 `~/.codex/skills/inbrowser`。
+
+首次连项目内容都无法获取时，仓库内部无法提供兜底：请改用可访问的 Gitee 地址或离线源码包。只有拿到安装入口后，项目内的下载和重试逻辑才会生效。
+
 ## 仓库
 
 - GitHub：https://github.com/kevin-chaos/KSkills

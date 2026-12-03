@@ -9,6 +9,17 @@ Use this skill's Python runtime to operate a standalone Chromium browser. You de
 
 ## Setup and entrypoint
 
+This project does not require Codex's `install-skill-from-github.py`. If that helper is absent,
+continue with the project installer; do not ask for permission merely to switch acquisition methods.
+Read [installation.md](references/installation.md) before installing. The repository-level entrypoints are
+[install.ps1](https://github.com/kevin-chaos/KSkills/blob/main/install.ps1) (Windows),
+[install.sh](https://github.com/kevin-chaos/KSkills/blob/main/install.sh) (macOS/Linux), and
+[install.py](https://github.com/kevin-chaos/KSkills/blob/main/install.py) (Python already available).
+These are outside the standalone Skill package. Download the appropriate entrypoint or get the full repository.
+If no compatible Python exists, explain the bootstrap's installation plan and obtain user consent before
+passing `-AllowPythonInstall` / `--allow-python-install`. Then install Python and continue automatically.
+Do not mistake `FILES_INSTALLED` or `DEPENDENCIES_INSTALLED` for a verified `READY` installation.
+
 Resolve this skill directory from the location of this file. All commands below are relative to it; use absolute paths when your working directory differs.
 
 1. Run `python scripts/browser.py doctor`.

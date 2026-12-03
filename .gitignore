@@ -11,3 +11,5 @@
 .env.*
 *.pem
 *.key
+.kskills-install.json
+.kskills-install.json.tmp
