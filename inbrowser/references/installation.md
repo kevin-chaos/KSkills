@@ -1,30 +1,85 @@
 # 安装、升级与发布
 
-## Agent 从 GitHub 安装
+## Agent 安装流程：不依赖 Codex 安装辅助脚本
 
-1. 默认来源为 `https://github.com/kevin-chaos/KSkills/tree/main/inbrowser`，镜像为 `https://gitee.com/kevinchaos/KSkills/tree/main/inbrowser`。读取 `inbrowser/SKILL.md` 和本文件；若用户指定其他仓库或版本，以用户指定为准。
-2. 确认 Python 3.10+ 和 Git 可用。Windows 通常用 `python` 或 `py -3`，macOS/Linux 通常用 `python3`。
-3. 确定宿主的 Skill 目录。Codex 默认 `~/.codex/skills`；若设置 `CODEX_HOME`，使用其 `skills` 子目录。其他宿主遵循自己的约定。
-4. 若宿主提供 GitHub Skill 安装器，使用仓库 `kevin-chaos/KSkills` 和路径 `inbrowser` 安装。否则将集合仓库克隆到独立暂存目录：`git clone --depth 1 https://github.com/kevin-chaos/KSkills.git <暂存目录>/KSkills`，再将其中完整的 `inbrowser` 子目录复制到 `<skills目录>/inbrowser`。Gitee 替换为 `https://gitee.com/kevinchaos/KSkills.git`。不要直接克隆整个集合仓库到 `<skills目录>/inbrowser`，否则入口会多嵌套一层。路径有空格时正确引用。目标已存在时先检查，不覆盖已有代码或 data。
-5. 在安装后的 `inbrowser` 根目录运行 `python scripts/install.py`，需要媒体则添加 `--media`。它创建项目内 `.venv`、安装 editable 包并下载 Chromium。
-6. 运行 `python scripts/browser.py doctor`，检查 Chromium、媒体依赖和 keyring。doctor 只是环境检查，不代表浏览器已成功启动。
-7. 运行 `open --url https://example.com`（无桌面的环境用 `--headless`），取 session_id，执行 snapshot、screenshot、close。仅测试无登录页面，不创建用户账号或处理真实凭据。
-8. 提醒宿主刷新 Skill 发现；交付实际安装位置和检查结果。
+缺少 `install-skill-from-github.py` 时，直接使用本项目入口继续完成已授权的 Skill 安装，不应让用户确认是否改用 Git。Git 也不是前置条件。
 
-`inbrowser` 子目录才是完整 Skill，不要只复制 SKILL.md。源代码、scripts、references、pyproject.toml 都需要保留。安装不依赖 PyPI 上名为 inbrowser 的包，也无需运行未知远程 shell 脚本。
+### 1. 获取项目入口
 
-## 安装选项
+项目来源：[GitHub](https://github.com/kevin-chaos/KSkills) 或 [Gitee](https://gitee.com/kevinchaos/KSkills)。已获取完整仓库时使用根目录脚本；仅取得 inbrowser 子目录或独立 Skill ZIP 时，根目录引导器不在其中，应另外获取以下入口，不能假定它们已在本地：
+
+- Windows：[install.ps1](https://raw.githubusercontent.com/kevin-chaos/KSkills/main/install.ps1)
+- macOS/Linux：[install.sh](https://raw.githubusercontent.com/kevin-chaos/KSkills/main/install.sh)
+- 已有兼容 Python：[install.py](https://raw.githubusercontent.com/kevin-chaos/KSkills/main/install.py)
+
+先将脚本下载为本地文件并阅读，再执行，不使用未经阅读的远程脚本管道。系统引导器若找不到同目录的 install.py，会从指定来源和版本下载。首次完全无法获取 GitHub 内容时，仓库内部策略不能帮 Agent 获知其他入口：必须先由用户或其他可用渠道提供 Gitee 地址或源码包。安装器不会静默切换仓库来源。
+
+### 2. 检查 Python；缺失时授权后自动安装
+
+Windows：`powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Check`。
+macOS/Linux：`bash install.sh --check`。
+
+状态 PYTHON_READY 表示发现了兼容 Python；PYTHON_INSTALL_REQUIRED（退出码 3）表示需要安装环境。此时 Agent 向用户说明计划：下载并校验 uv 0.9.21，使用它安装 Python 3.11 到当前用户目录，不修改系统 Python或全局 PATH、不使用管理员权限。得到授权后由 Agent 自动执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -AllowPythonInstall -Media
+```
+
+```sh
+bash install.sh --allow-python-install --media
+```
+
+已有兼容 Python 时无需环境安装授权，直接省略 AllowPythonInstall 参数。`-Python PATH` / `--python PATH` 可指定解释器。检测同时检查 Python 3.10+、venv 和 ensurepip 模块，避免缺少虚拟环境支持的系统 Python 被误判为就绪。
+
+uv 二进制取自 astral-sh/uv 的固定版本 GitHub Release，按发布方同源 SHA-256 校验；Python 下载与校验交给 uv 的受管运行时机制。同源校验可发现下载损坏，不等同于独立签名验证。Windows 支持 x64/ARM64，macOS 支持 Intel/Apple Silicon，Linux 支持 x64/ARM64 的 glibc/musl；最终兼容性仍受发行版、系统版本及 Playwright 限制。
+
+Windows 用户运行时位于 `%LOCALAPPDATA%/KSkills/runtime`；Unix 位于 `${XDG_DATA_HOME:-~/.local/share}/kskills/runtime`。安装禁用 bin 快捷入口，Windows 同时禁用 Python 注册表登记；直接使用解释器绝对路径继续执行，不要求重新打开终端。Windows 引导器使用 PowerShell 的 HTTPS 下载能力；Unix 需要 bash、curl 或 wget、tar，以及 sha256sum 或 shasum。
+
+### 3. 安装到宿主 Skill 目录
+
+已有 Python 时可以直接运行：
+
+```text
+python install.py inbrowser --media
+```
+
+默认目标是 `$CODEX_HOME/skills/inbrowser`；CODEX_HOME 未设置时为 `~/.codex/skills/inbrowser`。其他 Agent 用 `--destination` 指定其 Skill 目录。该参数是最终 inbrowser 目录，而非父目录。系统引导器支持对应的参数并转发。
+
+统一安装器只使用标准库。完整仓库中默认使用相邻的 inbrowser 源码，否则下载 HTTPS ZIP，不需要 Git。运行目录可以与脚本目录不同。
+
+```text
+python install.py [inbrowser]
+  [--source github|gitee] [--ref main|TAG|COMMIT]
+  [--source-dir LOCAL_SKILL_DIR | --archive LOCAL_ZIP]
+  [--sha256 ARCHIVE_SHA256] [--destination EXACT_SKILL_DIR]
+  [--media] [--skip-browser] [--with-deps]
+  [--files-only] [--adopt-existing]
+```
+
+- `--source-dir`：指定本地完整 Skill 源码；不能与目标相同或相互嵌套。
+- `--archive`：安装已获取的仓库/Skill ZIP；`--sha256` 可指定预期校验值。源码离线可用不代表依赖和浏览器已离线就绪。
+- `--ref`：需要固定来源时使用不可变提交；远程包的实际 SHA-256 写入安装记录。仅下载成功和 ZIP 完整性不等同于版本来源的独立校验。
+- `--files-only`：仅安装源码，返回 FILES_INSTALLED，不声称可运行。
+- `--skip-browser`：安装 Python 依赖但跳过配套 Chromium及浏览器验证，返回 DEPENDENCIES_INSTALLED。
+- `--with-deps`：允许 Playwright 安装 Linux 系统包，可能需要管理员操作。Agent 应在用户授权后使用该选项。
+- `--adopt-existing`：接管没有安装记录的旧安装。必须先检查本地修改；该选项明确允许替换本次源码同名文件，保留 data、.venv 及其他文件。
+
+正常流程：暂存并验证源码 → 安装文件 → 调用 Skill 依赖脚本 → 在本地页面验证无头 Chromium启动、截图和退出 → 返回 READY。验证不访问外部网页，也不操作真实账号。
+
+安装记录保存在目标目录 `.kskills-install.json`，包括文件哈希、来源和阶段。下载/源码校验失败不更改原安装；普通源码写入错误恢复原文件。依赖安装或浏览器验证失败返回 DEPENDENCIES_FAILED，保留已安装源码和账号数据，修正网络/依赖问题后重跑同一命令即可。断电、强制杀进程或磁盘故障不承诺完整回滚，遗留暂存/备份目录需要检查后处理。
+
+### 4. 已在 Skill 目录时安装运行依赖
+
+以下命令只准备当前 Skill 的运行环境，不负责将目录安装到宿主，也不负责安装系统 Python：
 
 ```text
 python scripts/install.py [--media] [--dev] [--skip-browser] [--with-deps]
+python scripts/browser.py doctor
 ```
 
-- `--media`：安装 yt-dlp。FFmpeg 是系统程序，脚本不自动下载安装它。
-- `--dev`：安装 pytest、ruff、build 等开发依赖。
-- `--skip-browser`：跳过 Chromium 下载；之后用 `open --channel chrome` 或 `--channel msedge`，或自行安装配套 Chromium。
-- `--with-deps`：让 Playwright 安装 Linux 系统依赖，可能涉及管理员权限。默认不执行。
+`--media` 安装 yt-dlp；FFmpeg 单独安装，合并/转换音视频需要。`--dev` 安装测试工具。依赖使用项目内 `.venv`，不修改全局 Python。doctor 只是环境检查，完整安装器另有实际浏览器验证。
 
-依赖下载遵循 pip/Playwright 的标准代理与镜像设置。浏览器默认放在 Playwright 用户缓存中；若设置 `PLAYWRIGHT_BROWSERS_PATH`，安装和运行必须保持相同值。
+下载遵循相关工具各自的代理设置；本项目不自动修改系统代理或 pip 镜像。`PLAYWRIGHT_BROWSERS_PATH` 若自定义，安装与运行需保持一致。安装完成后按宿主能力刷新 Skill 发现，必要时重启宿主；不保证下一轮一定自动可见。
 
 ## 数据和密钥
 
@@ -40,7 +95,11 @@ python scripts/install.py [--media] [--dev] [--skip-browser] [--with-deps]
 
 ## 升级与卸载
 
-升级前结束任务并 `stop`。如果使用完整集合仓库 checkout，则检查本地修改后拉取选定的分支/版本；如果由安装器或复制子目录安装，则重新获取指定版本的 `inbrowser` 源码，并在保留 data、.venv 和本地修改的前提下更新。之后重新运行安装脚本。不要删除 data。移动路径可能无法找到原 keyring 密钥，重新登录即可；不要将旧账号文件明文解密作为迁移手段。
+升级前结束任务并 `stop`，再运行同一入口。安装器会校验已管理源码的哈希：发现本地修改时停止，不静默覆盖；已丢失的管理文件可以补回，已被新版本移除的管理文件会删除。data 和 .venv 保持原路径，避免破坏账号密钥绑定及虚拟环境路径。先前不是本安装器安装的目录需检查后显式 --adopt-existing。
+
+默认 data/runtime/server.json 存在时拒绝更新；先关闭服务，异常退出的遗留状态须确认进程已停止后处理。使用自定义 INBROWSER_HOME 的会话也应先手动结束。
+
+账号目录更换路径或电脑可能导致原密钥不可用；不要通过明文解密登录态来迁移。
 
 卸载前 stop，再移除 Skill 目录；该操作也删除默认位于项目内的资料。需要保留的导出文件先单独保存。系统 keyring 条目和共享 Playwright 缓存可能仍然存在，可通过系统凭据管理器/Playwright 工具按需清理，不应删除其他应用的凭据或浏览器。
 

@@ -1,0 +1,33 @@
+name: installer tests
+on:
+  push:
+    paths: ['install.*', 'tests/**', 'inbrowser/scripts/install.py', '.github/workflows/installer-tests.yml']
+  pull_request:
+    paths: ['install.*', 'tests/**', 'inbrowser/scripts/install.py', '.github/workflows/installer-tests.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest ruff
+      - run: python -m ruff check --config inbrowser/pyproject.toml install.py tests
+      - run: python -m pytest tests -q
+      - name: Authorized managed Python bootstrap (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'kskills-managed'
+          ./install.ps1 -Python missing-python -AllowPythonInstall -SourceDir ./inbrowser -Destination "$env:RUNNER_TEMP/installed-skill" -FilesOnly
+      - name: Authorized managed Python bootstrap (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          XDG_DATA_HOME="$RUNNER_TEMP/kskills-managed" bash install.sh --python /missing-python --allow-python-install --source-dir ./inbrowser --destination "$RUNNER_TEMP/installed-skill" --files-only
