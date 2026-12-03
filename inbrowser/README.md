@@ -63,6 +63,8 @@ python scripts/browser.py close --session SESSION_ID
 
 ## 开发和验证
 
+Python 源码直接放在 `src/` 下，由 `pyproject.toml` 映射为 `inbrowser` 包。修改目录布局后需重新运行安装脚本，更新虚拟环境中的包映射。
+
 ```sh
 python scripts/install.py --media --dev
 # Windows:

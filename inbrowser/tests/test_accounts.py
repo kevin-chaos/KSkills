@@ -84,3 +84,16 @@ def test_output_reservation_prevents_concurrent_overwrite(tmp_path):
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(reserve, range(8)))
     assert sum(result is not None for result in results) == 1
+
+
+def test_default_data_directory_for_source_and_installed_package(tmp_path, monkeypatch):
+    from inbrowser import storage
+
+    monkeypatch.delenv("INBROWSER_HOME", raising=False)
+    skill = tmp_path / "skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("name: inbrowser")
+    monkeypatch.setattr(storage, "__file__", str(skill / "src/storage.py"))
+    assert storage.data_home() == skill / "data"
+    monkeypatch.setattr(storage, "__file__", str(tmp_path / "site-packages/inbrowser/storage.py"))
+    assert storage.data_home() == storage.Path.home() / ".inbrowser"

@@ -20,7 +20,7 @@ def data_home():
     explicit = os.environ.get("INBROWSER_HOME")
     if explicit:
         return Path(explicit).expanduser().resolve()
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[1]
     if (root / "SKILL.md").exists():
         return root / "data"
     return Path.home() / ".inbrowser"
