@@ -23,8 +23,10 @@ Do not mistake `FILES_INSTALLED` or `DEPENDENCIES_INSTALLED` for a verified `REA
 Resolve this skill directory from the location of this file. All commands below are relative to it; use absolute paths when your working directory differs.
 
 1. Run `python scripts/browser.py doctor`.
-2. If not installed, run `python scripts/install.py`. This creates `.venv`, installs Python dependencies and downloads Chromium. Python 3.10+ is required. For media downloads add `--media`; FFmpeg must be installed separately when merging is needed.
+2. If dependencies are missing or doctor reports `chromium_installed: false`, run `python scripts/install.py`. This creates `.venv`, installs Python dependencies and downloads Chromium. Python 3.10+ is required. For media downloads add `--media`; FFmpeg must be installed separately when merging is needed.
 3. Use `python scripts/browser.py ...` for every operation. The wrapper selects `.venv` automatically. No activation is needed.
+
+Installation is part of the current task, not a handoff. If the execution tool returns a running process/session ID, keep it and poll that same process until it exits; a tool wait timeout or download progress is not an installation result. Give brief progress updates while waiting, without ending the turn or promising an automatic continuation after a final reply. Do not start another installer while the first is running. On successful exit, run doctor again and verify an anonymous headless session opens on `about:blank`, then close that test session and continue the user's original task. Doctor alone does not prove the browser can launch. On failure, inspect the exit code and error before a targeted repair; do not retry unchanged failures indefinitely. For interrupted/stalled installations or a required user action, follow the recovery guidance in [installation.md](references/installation.md).
 
 For installation from a GitHub URL, platform requirements, upgrades and troubleshooting, read [installation.md](references/installation.md). For exact command flags and result shapes, read [commands.md](references/commands.md).
 
