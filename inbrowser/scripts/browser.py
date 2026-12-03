@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 python = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 if python.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
     raise SystemExit(subprocess.call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]]))
-sys.path.insert(0, str(ROOT / "src"))
 os.environ.setdefault("INBROWSER_HOME", str(ROOT / "data"))
 try:
     from inbrowser.cli import main

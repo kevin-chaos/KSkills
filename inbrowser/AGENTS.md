@@ -1,6 +1,6 @@
 # inbrowser
 
-Python 3.10+，源码位于 `src/inbrowser`。Agent 决定账号和浏览步骤，运行时不调用大模型。
+Python 3.10+，源码直接位于 `src/`，通过 pyproject.toml 映射为 Python 包 `inbrowser`。Agent 决定账号和浏览步骤，运行时不调用大模型。
 保持 SKILL.md、references/commands.md 与实际 CLI 同步。不得提交 data/、登录态、密钥或浏览内容。
 验证：`python -m pytest`、`python -m ruff check .`。浏览器测试需要先安装 Chromium。
 

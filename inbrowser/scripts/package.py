@@ -11,7 +11,7 @@ def main():
         for name in ("SKILL.md", "README.md", "AGENTS.md", "pyproject.toml", ".gitignore", "MANIFEST.in")
     ]
     for folder, pattern in (
-        ("src/inbrowser", "*.py"),
+        ("src", "*.py"),
         ("scripts", "*.py"),
         ("tests", "*.py"),
         ("references", "*.md"),
