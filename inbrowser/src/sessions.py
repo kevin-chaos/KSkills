@@ -1,10 +1,14 @@
 import asyncio
 import uuid
+from contextlib import suppress
 from dataclasses import dataclass, field
 
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
-from .protocol import require, web_url
+from .browsers import Browsers
+from .protocol import BrowserError, require, web_url
 from .storage import identifier
 
 
@@ -16,6 +20,8 @@ class Session:
     context: object
     headless: bool
     page: object
+    channel: str = "chromium"
+    pending_js: asyncio.Task | None = None
     pages: dict = field(default_factory=dict)
     refs: dict = field(default_factory=dict)
     media: dict = field(default_factory=dict)
@@ -31,6 +37,8 @@ class Session:
             "task_id": self.task,
             "status": "USER_CONTROL" if self.paused else "READY",
             "headless": self.headless,
+            "channel": self.channel,
+            "javascript_running": bool(self.pending_js and not self.pending_js.done()),
             "persistence_error": self.persistence_error,
             "tabs": [
                 {"tab_id": k, "url": p.url, "active": p == self.page}
@@ -71,10 +79,14 @@ class Sessions:
         self.accounts = accounts
         self.items = {}
         self.playwright = None
-        self.browsers = {}
+        self.browser_manager = Browsers(accounts.home)
 
     async def create(self, account=None, task=None, url=None, headless=False, channel=None):
-        require(channel in (None, "chrome", "msedge"), "INVALID_CHANNEL", "Use chromium, chrome or msedge.")
+        require(
+            channel in (None, "chromium", "chrome", "msedge"),
+            "INVALID_CHANNEL",
+            "Use chromium, chrome or msedge.",
+        )
         require(
             not account or not any(s.account == account for s in self.items.values()),
             "ACCOUNT_BUSY",
@@ -82,37 +94,81 @@ class Sessions:
         )
         record = self.accounts.get(account) if account else None
         state = self.accounts.state(account) if account else None
-        if not self.playwright:
-            self.playwright = await async_playwright().start()
-        key = (headless, channel)
-        if key not in self.browsers or not self.browsers[key].is_connected():
-            self.browsers[key] = await self.playwright.chromium.launch(headless=headless, channel=channel)
-        context = await self.browsers[key].new_context(
-            storage_state=state, accept_downloads=True, viewport={"width": 1280, "height": 900}
-        )
+        target = web_url(url or record["entry_url"]) if url or record else None
         sid = uuid.uuid4().hex[:12]
+        task = identifier(task or sid)
+        if not self.playwright:
+            try:
+                self.playwright = await async_playwright().start()
+            except (PlaywrightError, OSError):
+                raise BrowserError(
+                    "BROWSER_DRIVER_FAILED",
+                    "Playwright driver could not start.",
+                    {
+                        "stage": "driver",
+                        "session_created": False,
+                        "operation_may_have_succeeded": False,
+                    },
+                ) from None
+        browser, selected = await self.browser_manager.acquire(self.playwright, headless, channel)
         try:
-            task = identifier(task or sid)
+            context = await browser.new_context(
+                storage_state=state, accept_downloads=True, viewport={"width": 1280, "height": 900}
+            )
+        except PlaywrightError:
+            raise BrowserError(
+                "BROWSER_CONTEXT_FAILED",
+                "Browser launched but session creation failed. Check browser status.",
+                {
+                    "stage": "context",
+                    "channel": selected,
+                    "session_created": False,
+                    "operation_may_have_succeeded": False,
+                },
+            ) from None
+        stage = "page"
+        try:
             page = await context.new_page()
-            s = Session(sid, account, task, context, headless, page)
+            s = Session(sid, account, task, context, headless, page, channel=selected)
             s.save_enabled = bool(state)
             s.register(page)
             context.on("page", s.register)
             context.set_default_timeout(15000)
-            if url or record:
-                await page.goto(web_url(url or record["entry_url"]), wait_until="domcontentloaded")
+            if target:
+                stage = "navigation"
+                await page.goto(target, wait_until="domcontentloaded")
             self.items[sid] = s
             return s.info()
-        except BaseException:
-            await context.close()
-            raise
+        except PlaywrightError as error:
+            code = "BROWSER_PAGE_FAILED"
+            if stage == "navigation":
+                code = (
+                    "BROWSER_NAVIGATION_TIMEOUT"
+                    if isinstance(error, PlaywrightTimeout)
+                    else "BROWSER_NAVIGATION_FAILED"
+                )
+            raise BrowserError(
+                code,
+                f"Browser launched but initial {stage} failed; the new session was closed. "
+                "Inspect website/network access separately from browser installation.",
+                {
+                    "stage": stage,
+                    "channel": selected,
+                    "session_created": False,
+                    "operation_may_have_succeeded": stage == "navigation",
+                },
+            ) from None
+        finally:
+            if sid not in self.items:
+                with suppress(PlaywrightError):
+                    await context.close()
 
     def get(self, sid):
         require(sid in self.items, "SESSION_NOT_FOUND", "Unknown session; list sessions or create a new one.")
         return self.items[sid]
 
     async def save(self, s):
-        if s.account and s.save_enabled and not s.paused:
+        if s.account and s.save_enabled and not s.paused and not (s.pending_js and not s.pending_js.done()):
             self.accounts.save(s.account, await s.context.storage_state(indexed_db=True))
             s.persistence_error = None
 
@@ -122,6 +178,9 @@ class Sessions:
             await self.save(s)
         finally:
             await s.context.close()
+            if s.pending_js:
+                s.pending_js.cancel()
+                await asyncio.gather(s.pending_js, return_exceptions=True)
             del self.items[sid]
         return {"closed": sid}
 
@@ -131,7 +190,6 @@ class Sessions:
                 await self.close(sid)
             except Exception:
                 pass
-        for browser in self.browsers.values():
-            await browser.close()
+        await self.browser_manager.close()
         if self.playwright:
             await self.playwright.stop()

@@ -8,7 +8,7 @@ from filelock import FileLock
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from . import actions, downloads, extraction, login, media, screenshots
+from . import actions, downloads, extraction, javascript, login, media, screenshots
 from .accounts import Accounts
 from .exports import export
 from .jobs import Jobs
@@ -57,6 +57,11 @@ class Service:
                     not self.jobs.active(s.id), "DOWNLOAD_BUSY", "Finish or cancel downloads before closing."
                 )
                 return await self.sessions.close(s.id)
+            require(
+                not (s.pending_js and not s.pending_js.done()),
+                "JS_RUNNING",
+                "Previous JavaScript is still running. Check status or close the session.",
+            )
             if op == "login":
                 require(
                     not self.jobs.active(s.id),
@@ -71,7 +76,11 @@ class Service:
                 "USER_CONTROL",
                 "User controls this session. Wait for confirmation, then resume.",
             )
-            if op == "snapshot":
+            if op == "js":
+                result = await javascript.execute(
+                    s, a.get("script"), a.get("arg"), a.get("timeout_ms", 15000)
+                )
+            elif op == "snapshot":
                 result = await snapshot(s)
             elif op == "extract":
                 result = await extraction.extract(s, a.get("kind", "text"), a.get("selector"))
@@ -154,15 +163,20 @@ async def serve(home):
                 return web.json_response(
                     failure("UNAUTHORIZED", "Local authentication required."), status=403
                 )
+            payload = {}
             try:
                 payload = await request.json()
                 result = await service.dispatch(payload["command"], payload.get("args", {}))
                 return web.json_response(success(result))
             except BrowserError as e:
-                return web.json_response(failure(e.code, str(e)))
+                return web.json_response(failure(e.code, str(e), e.details))
             except PlaywrightTimeout:
                 return web.json_response(
-                    failure("BROWSER_TIMEOUT", "Browser operation timed out. Inspect a fresh snapshot.")
+                    failure(
+                        "BROWSER_TIMEOUT",
+                        "Browser operation timed out. Inspect before retrying.",
+                        {"stage": payload.get("command"), "operation_may_have_succeeded": True},
+                    )
                 )
             except PlaywrightError:
                 return web.json_response(
@@ -170,6 +184,7 @@ async def serve(home):
                         "BROWSER_ERROR",
                         "Browser operation failed. Check browser installation, "
                         "session status and page state.",
+                        {"stage": payload.get("command"), "operation_may_have_succeeded": True},
                     )
                 )
             except (KeyError, TypeError, ValueError):

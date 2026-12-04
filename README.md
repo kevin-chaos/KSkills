@@ -16,7 +16,7 @@ GitHub 不便访问时可以使用 Gitee 镜像：
 
 > 请从 https://gitee.com/kevinchaos/KSkills/tree/main/inbrowser 安装 inbrowser Skill，按照该目录中的安装说明完成安装和验证。
 
-注意：`KSkills` 是集合仓库，`inbrowser/` 才是 Skill 根目录。不要把整个集合仓库直接当作一个 Skill 安装。安装时需要 Python 3.10+；首次安装会下载 Python 依赖和配套 Chromium，音视频合并可能另需 FFmpeg。
+注意：`KSkills` 是集合仓库，`inbrowser/` 才是 Skill 根目录。不要把整个集合仓库直接当作一个 Skill 安装。安装时需要 Python 3.10+；Python 依赖安装到项目 .venv；优先验证本机 Edge/Chrome，均不可用时经授权下载配套 Chromium（--allow-browser-install / -AllowBrowserInstall）。当前 inbrowser 验收范围为 Windows；音视频合并可能另需 FFmpeg。
 
 ### 不依赖 Codex 自带安装器
 

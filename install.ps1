@@ -13,7 +13,8 @@ param(
     [switch]$Media,
     [switch]$FilesOnly,
     [switch]$SkipBrowser,
-    [switch]$WithDeps,
+    [switch]$AllowBrowserInstall,
+    [switch]$Headless,
     [switch]$AdoptExisting
 )
 $ErrorActionPreference = 'Stop'
@@ -143,7 +144,7 @@ try {
         foreach ($pair in @(@('--destination', $Destination), @('--source-dir', $SourceDir), @('--archive', $Archive), @('--sha256', $Sha256))) {
             if ($pair[1]) { $arguments += $pair }
         }
-        foreach ($pair in @(@('--media', $Media), @('--files-only', $FilesOnly), @('--skip-browser', $SkipBrowser), @('--with-deps', $WithDeps), @('--adopt-existing', $AdoptExisting))) {
+        foreach ($pair in @(@('--media', $Media), @('--files-only', $FilesOnly), @('--skip-browser', $SkipBrowser), @('--allow-browser-install', $AllowBrowserInstall), @('--headless', $Headless), @('--adopt-existing', $AdoptExisting))) {
             if ($pair[1]) { $arguments += $pair[0] }
         }
         & $pythonPath @arguments

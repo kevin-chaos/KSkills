@@ -258,21 +258,6 @@ def install_files(source, target, origin, adopt=False):
     return state
 
 
-def verify_browser(target):
-    python = target / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    # Offline smoke test: no external website, accounts or daemon required.
-    program = """from playwright.sync_api import sync_playwright
-with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True)
-    page = browser.new_page()
-    page.set_content('<title>inbrowser installation</title><h1>Ready</h1>')
-    assert page.title() == 'inbrowser installation'
-    assert page.screenshot().startswith(b'\\x89PNG')
-    browser.close()
-"""
-    subprocess.run([str(python), "-c", program], check=True, timeout=60)
-
-
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("skill", choices=["inbrowser"], nargs="?", default="inbrowser")
@@ -287,9 +272,8 @@ def parser():
     result.add_argument("--files-only", action="store_true", help="Install files only; does not report READY")
     result.add_argument("--media", action="store_true")
     result.add_argument("--skip-browser", action="store_true")
-    result.add_argument(
-        "--with-deps", action="store_true", help="Authorized Linux system package installation"
-    )
+    result.add_argument("--allow-browser-install", action="store_true")
+    result.add_argument("--headless", action="store_true")
     return result
 
 
@@ -358,13 +342,11 @@ def run(args):
             command = [sys.executable, str(target / "scripts/install.py")]
             command += [
                 "--" + option.replace("_", "-")
-                for option in ("media", "skip_browser", "with_deps")
+                for option in ("media", "skip_browser", "allow_browser_install", "headless")
                 if getattr(args, option)
             ]
             try:
                 subprocess.run(command, check=True)
-                if not args.skip_browser:
-                    verify_browser(target)
                 state["status"] = "DEPENDENCIES_INSTALLED" if args.skip_browser else "READY"
             except (subprocess.SubprocessError, OSError):
                 state["status"] = "DEPENDENCIES_FAILED"

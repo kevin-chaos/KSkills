@@ -31,6 +31,18 @@ async def test_cli_persistent_daemon_and_authentication(tmp_path, site):
         sid = opened["result"]["session_id"]
         snap = await invoke(tmp_path, "snapshot", "--session", sid)
         assert "Hello anonymous" in snap["result"]["text"]
+        script = tmp_path / "页面操作.js"
+        script.write_text(
+            "value => { document.querySelector('h1').textContent = value; return value; }", encoding="utf-8"
+        )
+        value = await invoke(
+            tmp_path, "js", "--session", sid, "--file", str(script), "--arg", '"中文内容 🧪"'
+        )
+        assert value["result"]["value"] == "中文内容 🧪"
+        read = await invoke(
+            tmp_path, "js", "--session", sid, "--script", "document.querySelector('h1').textContent"
+        )
+        assert read["result"]["value"] == "中文内容 🧪"
         info = read_json(tmp_path / "runtime/server.json")
         async with httpx.AsyncClient(trust_env=False) as client:
             url = f"http://127.0.0.1:{info['port']}/command"
@@ -42,6 +54,15 @@ async def test_cli_persistent_daemon_and_authentication(tmp_path, site):
                 json={"command": "ping"},
             )
             assert origin.status_code == 403
+            failed = await client.post(
+                url,
+                headers={"Authorization": "Bearer " + info["token"]},
+                json={"command": "js", "args": {"session": sid, "script": "() => {throw Error('SECRET')}"}},
+            )
+            error = failed.json()["error"]
+            assert error["code"] == "JS_EXECUTION_FAILED"
+            assert error["details"]["operation_may_have_succeeded"]
+            assert "SECRET" not in failed.text
         await invoke(tmp_path, "close", "--session", sid)
     finally:
         await invoke(tmp_path, "stop")

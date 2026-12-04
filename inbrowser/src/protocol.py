@@ -2,8 +2,9 @@ from urllib.parse import urlparse
 
 
 class BrowserError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, details=None):
         self.code = code
+        self.details = details
         super().__init__(message)
 
 
@@ -27,5 +28,8 @@ def success(result):
     return {"ok": True, "result": result}
 
 
-def failure(code, message):
-    return {"ok": False, "error": {"code": code, "message": message}}
+def failure(code, message, details=None):
+    error = {"code": code, "message": message}
+    if details is not None:
+        error["details"] = details
+    return {"ok": False, "error": error}

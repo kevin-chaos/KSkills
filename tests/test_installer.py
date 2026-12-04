@@ -213,3 +213,13 @@ def test_concurrent_install_is_rejected(tmp_path):
         with pytest.raises(installer.InstallError, match="Another installer"):
             with installer.install_lock(target):
                 pass
+
+def test_browser_install_authorization_forwarded_without_duplicate_probe(source, tmp_path, monkeypatch):
+    options = args(source, tmp_path / 'installed', '--allow-browser-install', '--headless')
+    options.files_only = False
+    calls = []
+    monkeypatch.setattr(installer.subprocess, 'run', lambda command, **kwargs: calls.append(command))
+    assert installer.run(options)['status'] == 'READY'
+    assert len(calls) == 1
+    assert '--allow-browser-install' in calls[0]
+    assert '--headless' in calls[0]

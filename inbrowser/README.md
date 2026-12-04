@@ -19,7 +19,7 @@ python scripts/install.py --media
 python scripts/browser.py doctor
 ```
 
-macOS/Linux 可使用 `python3`。下载依赖和 Chromium 需要联网；部分 Linux 发行版需要 `--with-deps` 安装系统包。FFmpeg 单独安装，仅音视频合并/转换等操作需要。安装脚本不修改全局 Python。
+当前以 Windows 为支持和验收范围，不提供 Linux 支持。安装器先验证本机 Edge/Chrome，成功则无需下载 Chromium；需要下载时，取得授权后附加 `--allow-browser-install`。Python 依赖只安装到项目 .venv，前置检查使用 `python scripts/check_environment.py`。FFmpeg 单独安装。
 
 安装目录中不要再嵌套一层 `inbrowser`。宿主若未立即发现新 Skill，刷新 Skill 列表或重启宿主。其他 Agent 的发现目录可能不同，应遵循对应宿主的安装机制。
 
@@ -48,9 +48,9 @@ python scripts/browser.py close --session SESSION_ID
 
 | 能力 | 支持范围 |
 | --- | --- |
-| 浏览器 | Chromium；可选系统 Chrome / Edge；默认独立可见窗口 |
+| 浏览器 | 优先已验证选择、系统 Edge / Chrome，再使用配套 Chromium；默认独立可见窗口 |
 | 登录态 | cookies、localStorage、IndexedDB；按账号加密；不恢复 sessionStorage |
-| 操作 | 多标签页、导航、点击、输入、按键、选择、滚动 |
+| 操作 | 多标签页、导航、点击、输入、按键、选择、滚动、CLI JavaScript 注入 |
 | 内容 | 可见文本、链接、表格，Markdown / JSON 导出 |
 | 截图 | 视口、整页、元素、坐标区域，PNG |
 | 下载 | 浏览器下载、带会话 cookies 的 HTTP(S) 直链、yt-dlp 支持的媒体 |
@@ -70,12 +70,9 @@ python scripts/install.py --media --dev
 # Windows:
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m ruff check .
-# macOS/Linux:
-.venv/bin/python -m pytest
-.venv/bin/python -m ruff check .
 ```
 
-测试使用本地模拟网站和临时加密密钥，不需要真实账号。跨平台 CI 配置见集合仓库根目录的 [inbrowser-tests.yml](../.github/workflows/inbrowser-tests.yml)。
+测试使用本地模拟网站和临时加密密钥，不需要真实账号。Windows CI 配置见集合仓库根目录的 [inbrowser-tests.yml](../.github/workflows/inbrowser-tests.yml)。
 
 更多内容：[安装与发布](references/installation.md) · [命令参考](references/commands.md)。
 

@@ -23,6 +23,9 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("doctor", "start", "stop", "accounts", "sessions", "serve"):
         sub.add_parser(name)
+    check = sub.add_parser("browser-check")
+    check.add_argument("--headless", action="store_true")
+    check.add_argument("--channel", choices=["chromium", "chrome", "msedge"])
     add = sub.add_parser("account-add")
     add.add_argument("--account", required=True)
     add.add_argument("--label", required=True)
@@ -33,8 +36,9 @@ def parser():
     op.add_argument("--url")
     op.add_argument("--task")
     op.add_argument("--headless", action="store_true")
-    op.add_argument("--channel", choices=["chrome", "msedge"])
+    op.add_argument("--channel", choices=["chromium", "chrome", "msedge"])
     for name in (
+        "js",
         "status",
         "close",
         "snapshot",
@@ -58,6 +62,12 @@ def parser():
     ):
         sp = sub.add_parser(name)
         sp.add_argument("--session", required=True)
+        if name == "js":
+            source = sp.add_mutually_exclusive_group(required=True)
+            source.add_argument("--script")
+            source.add_argument("--file", help="UTF-8 JavaScript source file")
+            sp.add_argument("--arg", type=json.loads, help="JSON argument passed to a JavaScript function")
+            sp.add_argument("--timeout-ms", type=int, default=15000)
         if name in ("navigate", "tab-new", "login"):
             sp.add_argument("--url", required=name == "navigate")
         if name in ("click", "fill", "press", "select"):
@@ -160,6 +170,8 @@ def doctor(home):
     import keyring
     from playwright.sync_api import sync_playwright
 
+    from .browsers import Browsers
+
     with sync_playwright() as pw:
         browser = Path(pw.chromium.executable_path)
     return {
@@ -168,6 +180,9 @@ def doctor(home):
         "data_dir": str(home),
         "chromium_installed": browser.exists(),
         "chromium_path": str(browser),
+        "browser_preferences": Browsers(home).preferences(),
+        "browser_verified": False,
+        "verification_command": "browser-check",
         "media_installed": importlib.util.find_spec("yt_dlp") is not None,
         "ffmpeg": shutil.which("ffmpeg"),
         "keyring_backend": type(keyring.get_keyring()).__module__,
@@ -177,6 +192,8 @@ def doctor(home):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     args = vars(parser().parse_args())
     command = args.pop("command")
     directory = args.pop("data_dir")
@@ -184,6 +201,21 @@ def main():
         os.environ["INBROWSER_HOME"] = directory
     home = data_home()
     try:
+        if command == "js":
+            filename = args.pop("file", None)
+            if filename:
+                from pathlib import Path
+
+                try:
+                    with Path(filename).open("rb") as source:
+                        data = source.read(256001)
+                    if len(data) > 256000:
+                        raise ValueError()
+                    args["script"] = data.decode("utf-8-sig")
+                except (OSError, UnicodeError, ValueError):
+                    raise BrowserError(
+                        "INVALID_SCRIPT_FILE", "Use a readable UTF-8 JS file of at most 256000 bytes."
+                    ) from None
         if command == "serve":
             from .server import serve
 
@@ -191,13 +223,17 @@ def main():
             return
         if command == "doctor":
             result = success(doctor(home))
+        elif command == "browser-check":
+            from .browsers import check
+
+            result = success(asyncio.run(check(home, **args)))
         elif command == "stop" and not reachable(home):
             result = success({"stopped": True})
         else:
             start(home)
             result = request(home, "ping" if command == "start" else command, args)
     except BrowserError as e:
-        result = failure(e.code, str(e))
+        result = failure(e.code, str(e), e.details)
     except httpx.TimeoutException:
         result = failure(
             "CLIENT_TIMEOUT",
